@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SeatCraft Kit - Demo</title>
+    <!-- Modern Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        /* Modern Color Palette */
+        --bg-color: #f8fafc;
+        --surface-color: #ffffff;
+        --border-color: #e2e8f0;
+        --text-primary: #0f172a;
+        --text-secondary: #64748b;
+        --accent-color: #2563eb;
+        --accent-hover: #1d4ed8;
+        --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        --radius-lg: 12px;
+        --radius-md: 8px;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family:
+          'Inter',
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-primary);
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Header */
+      header {
+        background: var(--surface-color);
+        border-bottom: 1px solid var(--border-color);
+        padding: 1rem 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: var(--shadow-sm);
+        z-index: 10;
+        height: 64px;
+        flex-shrink: 0;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      h1 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        letter-spacing: -0.01em;
+      }
+
+      .badge {
+        background: #eff6ff;
+        color: var(--accent-color);
+        font-size: 0.75rem;
+        padding: 0.25rem 0.625rem;
+        border-radius: 999px;
+        font-weight: 500;
+      }
+
+      /* Main Layout */
+      main {
+        flex: 1;
+        position: relative;
+        display: flex;
+        overflow: hidden;
+      }
+
+      /* Toolbar (Left) */
+      .toolbar {
+        width: 260px;
+        background: var(--surface-color);
+        border-right: 1px solid var(--border-color);
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2rem;
+        z-index: 5;
+        overflow-y: auto;
+      }
+
+      .tool-section h3 {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+        margin-bottom: 1rem;
+        font-weight: 600;
+      }
+
+      .tool-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      button {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        font-family: inherit;
+        color: var(--text-primary);
+        background: var(--surface-color);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-align: left;
+        box-shadow: var(--shadow-sm);
+      }
+
+      button:hover {
+        background: #f1f5f9;
+        border-color: #cbd5e1;
+        transform: translateY(-1px);
+      }
+
+      button:active {
+        transform: translateY(0);
+        background: #e2e8f0;
+      }
+
+      button .icon {
+        font-size: 1.1em;
+      }
+
+      /* Canvas Area */
+      #container {
+        flex: 1;
+        background: #ffffff;
+        position: relative;
+        overflow: hidden;
+        /* Grid is handled by Konva for proper scaling/panning */
+        box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.02);
+      }
+
+      /* Floating Zoom Controls (Bottom Right) */
+      .zoom-controls {
+        position: absolute;
+        bottom: 2rem;
+        right: 2rem;
+        display: flex;
+        gap: 0.5rem;
+        background: var(--surface-color);
+        padding: 0.5rem;
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--border-color);
+        box-shadow: var(--shadow-md);
+        z-index: 100;
+      }
+
+      .zoom-controls button {
+        padding: 0;
+        width: 36px;
+        height: 36px;
+        display: flex; /* Fix alignment */
+        align-items: center;
+        justify-content: center;
+        border: 1px solid transparent;
+        background: transparent;
+        box-shadow: none;
+        border-radius: var(--radius-md);
+      }
+
+      .zoom-controls button:hover {
+        background: #f1f5f9;
+        border-color: var(--border-color);
+      }
+
+      /* Instructions Panel */
+      .canvas-overlay {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(8px);
+        padding: 1.25rem;
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--border-color);
+        box-shadow: var(--shadow-md);
+        width: 250px; /* Fixed width */
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+        pointer-events: none; /* Let clicks pass through */
+        z-index: 100;
+      }
+
+      .canvas-overlay h4 {
+        color: var(--text-primary);
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+      }
+
+      .canvas-overlay ul {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .canvas-overlay li {
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 0.25rem;
+        border-bottom: 1px dashed var(--border-color);
+      }
+
+      .canvas-overlay li:last-child {
+        border-bottom: none;
+      }
+
+      .canvas-overlay strong {
+        color: var(--text-primary);
+        font-weight: 500;
+      }
+
+      .canvas-overlay li::before {
+        display: none; /* Remove dot */
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span style="font-size: 1.5rem">🎭</span>
+        <h1>SeatCraft Kit</h1>
+        <span class="badge">v0.1.0</span>
+      </div>
+      <!-- Add user/action menu here if needed -->
+    </header>
+
+    <main>
+      <aside class="toolbar">
+        <div class="tool-section">
+          <h3>Objects</h3>
+          <div class="tool-grid">
+            <button id="createSeat"><span class="icon">💺</span> Create Seat</button>
+            <button id="createVIPSeat"><span class="icon">⭐</span> Create VIP Seat</button>
+            <button id="createRoundTable"><span class="icon">⭕</span> Round Table</button>
+            <button id="createRectTable"><span class="icon">⬜</span> Rect Table</button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>Batch Labeling</h3>
+          <div class="tool-grid" style="gap: 0.5rem">
+            <div style="display: flex; gap: 0.5rem; flex-direction: column">
+              <input
+                type="text"
+                id="labelPrefix"
+                placeholder="Prefix (e.g., A-)"
+                value="Row-A-"
+                style="
+                  padding: 0.5rem;
+                  border: 1px solid var(--border-color);
+                  border-radius: var(--radius-md);
+                  font-size: 0.875rem;
+                  font-family: inherit;
+                "
+              />
+              <input
+                type="number"
+                id="labelStart"
+                placeholder="Start #"
+                value="1"
+                style="
+                  padding: 0.5rem;
+                  border: 1px solid var(--border-color);
+                  border-radius: var(--radius-md);
+                  font-size: 0.875rem;
+                  font-family: inherit;
+                "
+              />
+            </div>
+            <button id="autoLabel"><span class="icon">🏷️</span> Apply Labels</button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>View Options</h3>
+          <div class="tool-grid">
+            <button id="toggleRulers"><span class="icon">📏</span> Toggle Rulers</button>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>Actions</h3>
+          <div class="tool-grid">
+            <button id="exportJSON"><span class="icon">💾</span> Export Data</button>
+          </div>
+        </div>
+      </aside>
+
+      <div id="container">
+        <!-- Canvas mounts here -->
+      </div>
+
+      <div class="canvas-overlay">
+        <h4>💡 Shortcuts</h4>
+        <ul>
+          <li><strong>Pan</strong> <span>Drag space</span></li>
+          <li><strong>Zoom</strong> <span>Scroll</span></li>
+          <li><strong>Select</strong> <span>Click</span></li>
+          <li><strong>Delete</strong> <span>Backspace</span></li>
+          <li><strong>Undo</strong> <span>Ctrl+Z</span></li>
+          <li><strong>Redo</strong> <span>Ctrl+Shift+Z</span></li>
+        </ul>
+      </div>
+
+      <div class="zoom-controls">
+        <button id="zoomOut" title="Zoom Out">➖</button>
+        <button id="resetZoom" title="Reset Zoom">1:1</button>
+        <button id="zoomIn" title="Zoom In">➕</button>
+      </div>
+    </main>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
