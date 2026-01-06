@@ -35,6 +35,7 @@ if (typeof window !== 'undefined') {
       measureText: (text: string) => ({
         width: (text || '').length * 10,
       }),
+      createPattern: () => ({}),
       transform: () => {},
       rect: () => {},
       clip: () => {},

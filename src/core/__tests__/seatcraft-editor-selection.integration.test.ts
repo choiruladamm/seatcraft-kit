@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { SeatCraftEditor } from '../seat-craft-editor';
+import { SeatCraftEditor } from '../seatcraft-editor';
 import { EVENTS } from '../../utils/constants';
 
 describe('SeatCraftEditor Integration (Selection)', () => {
@@ -25,8 +25,8 @@ describe('SeatCraftEditor Integration (Selection)', () => {
 
     // Use a listener to verify selection changed
     let selectedIds: string[] = [];
-    editor.on(EVENTS.SELECTION_CHANGED, (selection: any[]) => {
-      selectedIds = selection.map((obj) => obj.id);
+    editor.on(EVENTS.SELECTION_CHANGED, ({ selection }: any) => {
+      selectedIds = selection.map((obj: any) => obj.id);
     });
 
     node.fire('click', { evt: { shiftKey: false } }, true);
@@ -39,7 +39,7 @@ describe('SeatCraftEditor Integration (Selection)', () => {
     const seat2 = editor.createSeat(200, 200);
 
     let currentSelectionSize = 0;
-    editor.on(EVENTS.SELECTION_CHANGED, (selection: any[]) => {
+    editor.on(EVENTS.SELECTION_CHANGED, ({ selection }: any) => {
       currentSelectionSize = selection.length;
     });
 
@@ -65,7 +65,7 @@ describe('SeatCraftEditor Integration (Selection)', () => {
 
     // Listen for deletion event
     let deletedId = '';
-    editor.on(EVENTS.OBJECT_DELETED, (id: string) => {
+    editor.on(EVENTS.OBJECT_DELETED, ({ id }: any) => {
       deletedId = id;
     });
 

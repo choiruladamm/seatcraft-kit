@@ -1,5 +1,5 @@
 import { Command } from './history-manager';
-import { SeatCraftEditor } from './seat-craft-editor';
+import { SeatCraftEditor } from './seatcraft-editor';
 import { SeatObject } from '../objects/seat';
 import { RectangularTableObject } from '../objects/rectangular-table';
 import { RoundTableObject } from '../objects/round-table';

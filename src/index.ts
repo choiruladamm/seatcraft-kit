@@ -1,5 +1,5 @@
 // Core classes
-export { SeatCraftEditor } from './core/seat-craft-editor';
+export { SeatCraftEditor } from './core/seatcraft-editor';
 export { LayerManager } from './core/layer-manager';
 
 // Objects
@@ -26,5 +26,5 @@ export {
 export * from './utils/geometry';
 
 // Default export for convenience
-import { SeatCraftEditor } from './core/seat-craft-editor';
+import { SeatCraftEditor } from './core/seatcraft-editor';
 export default SeatCraftEditor;

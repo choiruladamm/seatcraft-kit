@@ -13,7 +13,7 @@ import {
 import { TableFactory } from '../objects/table-factory';
 import { RoundTableObject } from '../objects/round-table';
 import { RectangularTableObject } from '../objects/rectangular-table';
-import { EditorConfig, SeatChartData } from '../types';
+import { EditorConfig, SeatChartData, EventHandler } from '../types';
 import { SelectionManager, SelectableObject } from './selection-manager';
 import {
   DEFAULTS,
@@ -37,6 +37,7 @@ import { generateLabels, LabelConfig } from '../features/auto-label';
 import packageJson from '../../package.json';
 
 import { RulerManager } from './ruler-manager';
+import { MinimapManager } from './minimap-manager';
 
 /**
  * SeatCraftEditor - Main editor class for creating and managing seating charts
@@ -46,8 +47,11 @@ export class SeatCraftEditor {
   private layerManager!: LayerManager;
   private selectionManager!: SelectionManager;
   private rulerManager!: RulerManager;
-  private config: Required<EditorConfig>;
-  private eventHandlers: Map<string, Function[]> = new Map();
+  private minimapManager?: MinimapManager;
+  private config: Required<Omit<EditorConfig, 'minimap'>> & {
+    minimap?: EditorConfig['minimap'];
+  };
+  private eventHandlers: Map<string, EventHandler[]> = new Map();
   private objects: Map<string, SelectableObject> = new Map();
   private historyManager: HistoryManager;
 
@@ -56,8 +60,8 @@ export class SeatCraftEditor {
 
   constructor(config: EditorConfig) {
     this.config = {
-      width: config.width || 800,
-      height: config.height || 600,
+      width: config.width || DEFAULTS.EDITOR.WIDTH,
+      height: config.height || DEFAULTS.EDITOR.HEIGHT,
       container: config.container,
       zoom: config.zoom || DEFAULTS.ZOOM.DEFAULT,
       grid: {
@@ -65,17 +69,29 @@ export class SeatCraftEditor {
         size: config.grid?.size || DEFAULTS.GRID.SIZE,
         color: config.grid?.color || DEFAULTS.GRID.COLOR,
       },
+      minimap: config.minimap,
     };
 
     this.initializeStage();
     this.layerManager = new LayerManager(this.stage);
     this.selectionManager = new SelectionManager();
     this.historyManager = new HistoryManager();
-    // Initialize Rulers
     this.rulerManager = new RulerManager(this.stage);
 
     this.setupInteractions();
     this.renderGrid();
+
+    if (this.config.minimap?.enabled && this.config.minimap.container) {
+      this.minimapManager = new MinimapManager(
+        this.stage,
+        {
+          container: this.config.minimap.container,
+          width: this.config.minimap.width,
+          height: this.config.minimap.height,
+        },
+        () => Array.from(this.objects.values())
+      );
+    }
   }
 
   private initializeStage(): void {
@@ -95,6 +111,9 @@ export class SeatCraftEditor {
       draggable: true, // Enable panning
     });
 
+    // Handle clamping during drag
+    this.stage.dragBoundFunc((pos) => this.clampPosition(pos));
+
     this.stage.scale({
       x: this.config.zoom,
       y: this.config.zoom,
@@ -105,8 +124,42 @@ export class SeatCraftEditor {
       this.rulerManager.draw();
     });
 
-    // We also need to hook into zoom changes.
-    // Since setZoom is the method we use, we'll update it there.
+    // Panning and zooming
+    this.stage.on('dragmove zoom wheel', () => {
+      this.renderGrid();
+      if (this.minimapManager) {
+        this.minimapManager.draw();
+      }
+    });
+
+    // Object changes should also update minimap
+    this.on(EVENTS.OBJECT_CREATED, () => this.minimapManager?.draw());
+    this.on(EVENTS.OBJECT_MODIFIED, () => this.minimapManager?.draw());
+    this.on(EVENTS.OBJECT_DELETED, () => this.minimapManager?.draw());
+  }
+
+  /**
+   * Resizes the editor to match new container dimensions.
+   * If width or height are not provided, it will attempt to use the current container size.
+   */
+  public resize(width?: number, height?: number): void {
+    const container = this.stage.container();
+    const finalWidth = width ?? container.clientWidth;
+    const finalHeight = height ?? container.clientHeight;
+
+    this.config.width = finalWidth;
+    this.config.height = finalHeight;
+
+    this.stage.width(finalWidth);
+    this.stage.height(finalHeight);
+
+    this.renderGrid();
+    if (this.rulerManager) {
+      this.rulerManager.draw();
+    }
+    if (this.minimapManager) {
+      this.minimapManager.draw();
+    }
   }
 
   public toggleRulers(): void {
@@ -116,7 +169,7 @@ export class SeatCraftEditor {
   private setupInteractions(): void {
     this.stage.on('mousedown', (e) => {
       // Existing logic...
-      const isRightClick = e.evt.button === 2;
+      const isRightClick = e.evt.button === DEFAULTS.MOUSE.RIGHT_BUTTON;
       if (isRightClick) return;
 
       if (e.target === this.stage) {
@@ -125,7 +178,7 @@ export class SeatCraftEditor {
           this.startSelection();
         } else {
           this.selectionManager.clear();
-          this.emit(EVENTS.SELECTION_CHANGED, []);
+          this.emit(EVENTS.SELECTION_CHANGED, { selection: [] });
           this.layerManager.getMainLayer().batchDraw();
 
           this.stage.draggable(true);
@@ -146,7 +199,10 @@ export class SeatCraftEditor {
           const width = Math.abs(this.selectionStart.x - currentX);
           const height = Math.abs(this.selectionStart.y - currentY);
 
-          if (width > 5 || height > 5) {
+          if (
+            width > DEFAULTS.SELECTION.MIN_DRAG_THRESHOLD ||
+            height > DEFAULTS.SELECTION.MIN_DRAG_THRESHOLD
+          ) {
             this.selectionRect.setAttrs({
               x,
               y,
@@ -178,7 +234,7 @@ export class SeatCraftEditor {
         });
 
         intersecting.forEach((obj) => this.selectionManager.select(obj, true));
-        this.emit(EVENTS.SELECTION_CHANGED, this.selectionManager.getSelection());
+        this.emit(EVENTS.SELECTION_CHANGED, { selection: this.selectionManager.getSelection() });
         this.layerManager.getMainLayer().batchDraw();
       }
 
@@ -212,20 +268,25 @@ export class SeatCraftEditor {
 
       this.stage.scale({ x: newScale, y: newScale });
 
-      const newPos = {
+      const newPos = this.clampPosition({
         x: pointer.x - mousePointTo.x * newScale,
         y: pointer.y - mousePointTo.y * newScale,
-      };
+      });
 
       this.stage.position(newPos);
       this.stage.batchDraw();
 
-      this.emit(EVENTS.ZOOM_CHANGED, newScale);
+      this.renderGrid(); // Update grid on zoom
+      if (this.rulerManager) {
+        this.rulerManager.draw();
+      }
+
+      this.emit(EVENTS.ZOOM_CHANGED, { zoom: newScale });
     });
 
     window.addEventListener('keydown', (e) => {
       // Delete/Backspace to remove selected objects
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (DEFAULTS.KEYBOARD.DELETE_KEYS.includes(e.key as 'Delete' | 'Backspace')) {
         const selection = this.selectionManager.getSelection();
         if (selection.length > 0) {
           selection.forEach((obj) => this.deleteObject(obj.id));
@@ -233,14 +294,19 @@ export class SeatCraftEditor {
       }
 
       // Undo/Redo
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === DEFAULTS.KEYBOARD.UNDO_KEY
+      ) {
         e.preventDefault();
         this.undo();
       }
 
       if (
         (e.ctrlKey || e.metaKey) &&
-        ((e.shiftKey && e.key.toLowerCase() === 'z') || e.key.toLowerCase() === 'y')
+        ((e.shiftKey && e.key.toLowerCase() === DEFAULTS.KEYBOARD.UNDO_KEY) ||
+          e.key.toLowerCase() === DEFAULTS.KEYBOARD.REDO_KEY)
       ) {
         e.preventDefault();
         this.redo();
@@ -280,31 +346,61 @@ export class SeatCraftEditor {
     if (!this.config.grid.enabled) return;
 
     const backgroundLayer = this.layerManager.getBackgroundLayer();
+    const scale = this.stage.scaleX();
+    const x = this.stage.x();
+    const y = this.stage.y();
+    const width = this.stage.width();
+    const height = this.stage.height();
+
+    // Clear old grid
+    backgroundLayer.destroyChildren();
+
+    // Calculate viewport bounds in world coordinates
+    const startX = -x / scale;
+    const startY = -y / scale;
+    const viewWidth = width / scale;
+    const viewHeight = height / scale;
+
     const gridSize = this.config.grid.size!;
     const color = this.config.grid.color!;
 
-    for (let i = 0; i < this.config.width; i += gridSize) {
-      backgroundLayer.add(
-        new Konva.Line({
-          points: [i, 0, i, this.config.height],
-          stroke: color,
-          strokeWidth: 1,
-          listening: false, // Critical for performance
-        })
-      );
+    // Create a rect that covers the ENTIRE visible viewport
+    // but its pattern is aligned with world 0,0
+    const gridRect = new Konva.Rect({
+      x: startX,
+      y: startY,
+      width: viewWidth,
+      height: viewHeight,
+      listening: false,
+    });
+
+    // Draw grid pattern on a temporary canvas
+    const patternCanvas = document.createElement('canvas');
+    patternCanvas.width = gridSize * scale;
+    patternCanvas.height = gridSize * scale;
+    const ctx = patternCanvas.getContext('2d');
+
+    if (ctx) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = DEFAULTS.GRID.LINE_WIDTH;
+      ctx.beginPath();
+      // Only draw the bottom and right lines for the pattern
+      ctx.moveTo(0, patternCanvas.height);
+      ctx.lineTo(patternCanvas.width, patternCanvas.height);
+      ctx.moveTo(patternCanvas.width, 0);
+      ctx.lineTo(patternCanvas.width, patternCanvas.height);
+      ctx.stroke();
+
+      gridRect.fillPatternImage(patternCanvas);
+      gridRect.fillPatternScale({ x: 1 / scale, y: 1 / scale });
+      // Align pattern with world origin
+      gridRect.fillPatternOffset({
+        x: -startX % gridSize,
+        y: -startY % gridSize,
+      });
     }
 
-    for (let i = 0; i < this.config.height; i += gridSize) {
-      backgroundLayer.add(
-        new Konva.Line({
-          points: [0, i, this.config.width, i],
-          stroke: color,
-          strokeWidth: 1,
-          listening: false, // Critical for performance
-        })
-      );
-    }
-
+    backgroundLayer.add(gridRect);
     backgroundLayer.batchDraw();
   }
 
@@ -323,7 +419,7 @@ export class SeatCraftEditor {
       this.historyManager.push(new AddObjectCommand(this, object as any));
     }
 
-    this.emit(EVENTS.OBJECT_CREATED, object as any);
+    this.emit(EVENTS.OBJECT_CREATED, { object });
   }
 
   /**
@@ -386,9 +482,7 @@ export class SeatCraftEditor {
    * Setup interactions for objects (drag, click, selection)
    */
   private setupObjectInteractions(node: Konva.Node, object: SelectableObject): void {
-    const isTable =
-      object.getData().type === OBJECT_TYPES.ROUND_TABLE ||
-      object.getData().type === OBJECT_TYPES.RECT_TABLE;
+    const isTable = this.isTableObject(object);
 
     // Helper to find which seat was clicked/dragged if any
     const getTargetSeat = (
@@ -431,7 +525,7 @@ export class SeatCraftEditor {
         this.selectionManager.select(targetObj, false);
       }
 
-      this.emit(EVENTS.SELECTION_CHANGED, this.selectionManager.getSelection());
+      this.emit(EVENTS.SELECTION_CHANGED, { selection: this.selectionManager.getSelection() });
       this.layerManager.getMainLayer().batchDraw();
     });
 
@@ -456,7 +550,7 @@ export class SeatCraftEditor {
         } else {
           this.selectionManager.select(targetObj, true);
         }
-        this.emit(EVENTS.SELECTION_CHANGED, this.selectionManager.getSelection());
+        this.emit(EVENTS.SELECTION_CHANGED, { selection: this.selectionManager.getSelection() });
       }
 
       const selection = this.selectionManager.getSelection();
@@ -509,7 +603,8 @@ export class SeatCraftEditor {
         const startPos = initialPositions.get(obj.id);
         if (startPos) {
           const hasMoved =
-            Math.abs(objNode.x() - startPos.x) > 0.1 || Math.abs(objNode.y() - startPos.y) > 0.1;
+            Math.abs(objNode.x() - startPos.x) > DEFAULTS.DRAG.MOVEMENT_THRESHOLD ||
+            Math.abs(objNode.y() - startPos.y) > DEFAULTS.DRAG.MOVEMENT_THRESHOLD;
 
           if (hasMoved) {
             // Check if this is a nested seat
@@ -554,12 +649,56 @@ export class SeatCraftEditor {
           }
         }
 
-        this.emit(EVENTS.OBJECT_MODIFIED, obj);
+        this.emit(EVENTS.OBJECT_MODIFIED, { object: obj });
       });
 
       this.layerManager.getMainLayer().batchDraw();
       this.layerManager.getDragLayer().batchDraw();
     });
+  }
+
+  /**
+   * Clamps the stage position to stay within world boundaries
+   */
+  private clampPosition(pos: { x: number; y: number }): { x: number; y: number } {
+    const scale = this.stage.scaleX();
+    const width = this.stage.width();
+    const height = this.stage.height();
+
+    const worldSize = DEFAULTS.WORLD.SIZE;
+    const padding = DEFAULTS.WORLD.PADDING;
+
+    // Boundary logic: We want to keep the world origin somewhat accessible
+    // Logical Min/Max
+    const minX = -padding;
+    const minY = -padding;
+    const maxX = worldSize + padding;
+    const maxY = worldSize + padding;
+
+    // Convert logical bounds to screen bounds for stage.x/y
+    // screenX = logicalX * scale + stageX => stageX = screenX - logicalX * scale
+    // To keep logical minX at screen right edge: stageX = width - minX * scale
+    // To keep logical maxX at screen left edge: stageX = 0 - maxX * scale
+
+    return {
+      x: Math.max(Math.min(pos.x, -minX * scale), width - maxX * scale),
+      y: Math.max(Math.min(pos.y, -minY * scale), height - maxY * scale),
+    };
+  }
+
+  /**
+   * Helper method to check if an object is a table (DRY improvement)
+   */
+  private isTableObject(object: SelectableObject): boolean {
+    const type = object.getData().type;
+    return type === OBJECT_TYPES.ROUND_TABLE || type === OBJECT_TYPES.RECT_TABLE;
+  }
+
+  /**
+   * Helper method to log when an object is not found (DRY improvement)
+   */
+  private logObjectNotFound(id: string): void {
+    console.warn(`Object with ID "${id}" not found.`);
   }
 
   /**
@@ -569,13 +708,16 @@ export class SeatCraftEditor {
     const newScale = Math.max(DEFAULTS.ZOOM.MIN, Math.min(DEFAULTS.ZOOM.MAX, level));
     this.stage.scale({ x: newScale, y: newScale });
 
+    // Ensure we are still within bounds after zoom
+    this.stage.position(this.clampPosition(this.stage.position()));
+
     // Update rulers
     if (this.rulerManager) {
       this.rulerManager.draw();
     }
 
     this.stage.batchDraw();
-    this.emit(EVENTS.ZOOM_CHANGED, newScale);
+    this.emit(EVENTS.ZOOM_CHANGED, { zoom: newScale });
   }
 
   /**
@@ -588,7 +730,12 @@ export class SeatCraftEditor {
   /**
    * Event system - Register event handler
    */
-  on(event: string, handler: Function): void {
+  on<K extends keyof import('../types').EditorEventDataMap>(
+    event: K,
+    handler: EventHandler<import('../types').EditorEventDataMap[K]>
+  ): void;
+  on(event: string, handler: EventHandler): void;
+  on(event: string, handler: EventHandler): void {
     if (!this.eventHandlers.has(event)) {
       this.eventHandlers.set(event, []);
     }
@@ -598,7 +745,12 @@ export class SeatCraftEditor {
   /**
    * Event system - Unregister event handler
    */
-  off(event: string, handler: Function): void {
+  off<K extends keyof import('../types').EditorEventDataMap>(
+    event: K,
+    handler: EventHandler<import('../types').EditorEventDataMap[K]>
+  ): void;
+  off(event: string, handler: EventHandler): void;
+  off(event: string, handler: EventHandler): void {
     const handlers = this.eventHandlers.get(event);
     if (handlers) {
       const index = handlers.indexOf(handler);
@@ -635,7 +787,7 @@ export class SeatCraftEditor {
   ): void {
     const object = this.objects.get(id);
     if (!object) {
-      console.warn(`Object with ID "${id}" not found.`);
+      this.logObjectNotFound(id);
       return;
     }
 
@@ -668,7 +820,7 @@ export class SeatCraftEditor {
   ): void {
     const object = this.objects.get(tableId);
     if (!object) {
-      console.warn(`Object with ID "${tableId}" not found.`);
+      this.logObjectNotFound(tableId);
       return;
     }
 
@@ -719,7 +871,7 @@ export class SeatCraftEditor {
     this.selectionManager.deselect(id);
     object.destroy();
     this.layerManager.getMainLayer().batchDraw();
-    this.emit(EVENTS.OBJECT_DELETED, id);
+    this.emit(EVENTS.OBJECT_DELETED, { id });
   }
 
   /**

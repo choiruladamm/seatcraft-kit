@@ -60,7 +60,7 @@ describe('RulerManager', () => {
   });
 
   it('should create ruler groups', () => {
-    expect(Konva.Group).toHaveBeenCalledTimes(2); // hRulerGroup and vRulerGroup
+    expect(Konva.Group).toHaveBeenCalledTimes(4); // 2 in constructor + 2 in initial draw()
   });
 
   it('should toggle visibility', () => {

@@ -1,6 +1,5 @@
 import { SeatCraftEditor, EVENTS } from '../../src/index.ts';
 
-// Initialize editor
 const container = document.getElementById('container');
 const editor = new SeatCraftEditor({
   container: 'container',
@@ -11,24 +10,23 @@ const editor = new SeatCraftEditor({
     size: 20,
     color: '#e2e8f0', // Explicit grid color matching CSS vars
   },
+  minimap: {
+    enabled: true,
+    container: 'minimap',
+    width: 180,
+    height: 130,
+  },
 });
 
-// Handle window resize
-window.addEventListener('resize', () => {
-  // We'll need a way to resize the editor, currently simpler to just reload or if editor supports resize?
-  // Checking SeatCraftEditor interface... it doesn't seem to have a public resize() yet but we can update stage width/height
-  // For now, let's just log or ignore, or we can assume the user will reload for layout changes.
-  // Actually, let's try to update stage if accessible or just leave it initialized once.
-  // Dynamic resizing usually requires an updateSize() method on the editor.
-  if (editor.stage) {
-    editor.stage.width(container.clientWidth);
-    editor.stage.height(container.clientHeight);
-    // Re-render grid if necessary? renderGrid calls batchDraw
-    // But renderGrid loops based on config.width... which is internal private config.
-    // So comprehensive resize needs a PR to Editor.
-    // For this step, we just center 'initialization' correctly.
+// Use ResizeObserver for more reliable layout synchronization
+const resizeObserver = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    if (entry.target === container) {
+      editor.resize(); // editor.resize() now handles internal measurement
+    }
   }
 });
+resizeObserver.observe(container);
 
 let seatCounter = 1;
 
@@ -126,18 +124,120 @@ document.getElementById('resetZoom').addEventListener('click', () => {
   console.log('🔄 Zoom reset to 1.0');
 });
 
-// Listen to events
-editor.on(EVENTS.OBJECT_CREATED, (seat) => {
-  console.log('🎉 Event: Object created', seat);
+// ========================
+// NEW: Undo / Redo Buttons
+// ========================
+document.getElementById('undoBtn').addEventListener('click', () => {
+  editor.undo();
+  console.log('↩️ Undo triggered');
 });
 
-editor.on(EVENTS.OBJECT_MODIFIED, (seat) => {
-  console.log('✏️  Event: Object modified', seat);
+document.getElementById('redoBtn').addEventListener('click', () => {
+  editor.redo();
+  console.log('↪️ Redo triggered');
+});
+
+// ========================
+// NEW: Delete Selected
+// ========================
+let currentSelection = [];
+
+document.getElementById('deleteSelected').addEventListener('click', () => {
+  if (currentSelection.length === 0) {
+    console.log('⚠️ No objects selected to delete');
+    return;
+  }
+  currentSelection.forEach((obj) => {
+    editor.deleteObject(obj.id);
+  });
+  console.log('🗑️ Deleted', currentSelection.length, 'object(s)');
+  currentSelection = [];
+  updateSelectionPanel([]);
+});
+
+// ========================
+// NEW: Export Image
+// ========================
+document.getElementById('exportImage').addEventListener('click', () => {
+  const dataUrl = editor.exportAsImage({ pixelRatio: 2 });
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = `seating-chart-${Date.now()}.png`;
+  a.click();
+  console.log('🖼️ Image exported');
+});
+
+// ========================
+// NEW: Import JSON
+// ========================
+document.getElementById('importJSON').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    try {
+      const data = JSON.parse(event.target.result);
+      editor.loadJSON(data);
+      console.log('📂 JSON imported successfully:', data);
+    } catch (err) {
+      console.error('❌ Failed to parse JSON:', err);
+      alert('Invalid JSON file');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = ''; // Reset input for re-import
+});
+
+// ========================
+// NEW: Selection Info Panel
+// ========================
+const selectionPanel = document.getElementById('selectionPanel');
+
+function updateSelectionPanel(selection) {
+  currentSelection = selection;
+
+  if (selection.length === 0) {
+    selectionPanel.innerHTML = '<em>No selection</em>';
+    return;
+  }
+
+  const items = selection.map((obj) => {
+    const data = obj.getData();
+    return `<div style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--border-color);">
+      <strong>${data.type}</strong><br/>
+      <small>ID: ${data.id}</small><br/>
+      <small>Label: ${data.label || '(none)'}</small>
+    </div>`;
+  });
+
+  selectionPanel.innerHTML = `
+    <div style="margin-bottom: 0.5rem; font-weight: 600;">${selection.length} selected</div>
+    ${items.join('')}
+  `;
+}
+
+// Listen to events
+editor.on(EVENTS.OBJECT_CREATED, (obj) => {
+  console.log('🎉 Event: Object created', obj);
+});
+
+editor.on(EVENTS.OBJECT_MODIFIED, (obj) => {
+  console.log('✏️  Event: Object modified', obj);
+});
+
+editor.on(EVENTS.OBJECT_DELETED, (id) => {
+  console.log('🗑️ Event: Object deleted', id);
 });
 
 editor.on(EVENTS.ZOOM_CHANGED, (zoom) => {
   console.log('🔍 Event: Zoom changed to', zoom.toFixed(2));
 });
 
+editor.on(EVENTS.SELECTION_CHANGED, (selection) => {
+  console.log('🎯 Event: Selection changed', selection.length, 'items');
+  updateSelectionPanel(selection);
+});
+
 console.log('🚀 SeatCraft Kit initialized successfully!');
-console.log('💡 Try creating seats and dragging them around');
+console.log('💡 All features are now wired and ready to test');
