@@ -7,7 +7,7 @@ This document tracks the current implementation progress of the SeatCraft Kit li
 
 ## 📊 Executive Summary
 
-The core implementation of the engine is **~60% complete**. The fundamental architecture (Layering, Event System, Object Abstractions) is solid and operational. Key "P0" (Must-Have) features like the rendering engine, basic object manipulation, and history management (Undo/Redo) are finished.
+The core implementation of the enginedi is **~60% complete**. The fundamental architecture (Layering, Event System, Object Abstractions) is solid and operational. Key "P0" (Must-Have) features like the rendering engine, basic object manipulation, and history management (Undo/Redo) are finished.
 
 The remaining work focuses on "Production Readiness" features: Collision Detection, Mobile Support, Virtual Rendering for high performance, and the explicit Viewer component.
 

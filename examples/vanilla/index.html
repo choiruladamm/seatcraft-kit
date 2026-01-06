@@ -162,19 +162,21 @@
         background: #ffffff;
         position: relative;
         overflow: hidden;
-        /* Grid is handled by Konva for proper scaling/panning */
+        /* Ensure it takes full space available */
+        width: 100%;
+        height: 100%;
         box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.02);
       }
 
       /* Floating Zoom Controls (Bottom Right) */
       .zoom-controls {
         position: absolute;
-        bottom: 2rem;
-        right: 2rem;
+        bottom: 1.5rem;
+        right: 1.5rem;
         display: flex;
         gap: 0.5rem;
         background: var(--surface-color);
-        padding: 0.5rem;
+        padding: 0.4rem;
         border-radius: var(--radius-lg);
         border: 1px solid var(--border-color);
         box-shadow: var(--shadow-md);
@@ -183,15 +185,16 @@
 
       .zoom-controls button {
         padding: 0;
-        width: 36px;
-        height: 36px;
-        display: flex; /* Fix alignment */
+        width: 32px;
+        height: 32px;
+        display: flex;
         align-items: center;
         justify-content: center;
         border: 1px solid transparent;
         background: transparent;
         box-shadow: none;
         border-radius: var(--radius-md);
+        font-size: 0.8rem;
       }
 
       .zoom-controls button:hover {
@@ -206,51 +209,67 @@
         right: 1rem;
         background: rgba(255, 255, 255, 0.95);
         backdrop-filter: blur(8px);
-        padding: 1.25rem;
+        padding: 1rem;
         border-radius: var(--radius-lg);
         border: 1px solid var(--border-color);
         box-shadow: var(--shadow-md);
-        width: 250px; /* Fixed width */
+        width: 220px;
         font-size: 0.8125rem;
         color: var(--text-secondary);
-        pointer-events: none; /* Let clicks pass through */
+        pointer-events: none;
         z-index: 100;
       }
 
       .canvas-overlay h4 {
         color: var(--text-primary);
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.5rem;
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
       }
 
       .canvas-overlay ul {
         list-style: none;
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 0.4rem;
       }
 
-      .canvas-overlay li {
+      /* Minimap Style */
+      .minimap-container {
+        position: absolute;
+        bottom: 1.5rem;
+        right: 150px; /* Offset from zoom controls */
+        width: 180px;
+        height: 130px;
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        z-index: 100;
+        overflow: hidden;
         display: flex;
-        justify-content: space-between;
-        padding-bottom: 0.25rem;
-        border-bottom: 1px dashed var(--border-color);
+        flex-direction: column;
       }
 
-      .canvas-overlay li:last-child {
-        border-bottom: none;
+      .minimap-header {
+        padding: 0.4rem 0.6rem;
+        border-bottom: 1px solid var(--border-color);
+        font-size: 0.65rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-secondary);
+        background: rgba(248, 250, 252, 0.8);
       }
 
-      .canvas-overlay strong {
-        color: var(--text-primary);
-        font-weight: 500;
-      }
-
-      .canvas-overlay li::before {
-        display: none; /* Remove dot */
+      #minimap {
+        flex: 1;
+        width: 100%;
+        height: 100%;
       }
     </style>
   </head>
@@ -319,9 +338,55 @@
         </div>
 
         <div class="tool-section">
+          <h3>History</h3>
+          <div class="tool-grid">
+            <button id="undoBtn"><span class="icon">↩️</span> Undo</button>
+            <button id="redoBtn"><span class="icon">↪️</span> Redo</button>
+          </div>
+        </div>
+
+        <div class="tool-section">
           <h3>Actions</h3>
           <div class="tool-grid">
-            <button id="exportJSON"><span class="icon">💾</span> Export Data</button>
+            <button id="deleteSelected"><span class="icon">🗑️</span> Delete Selected</button>
+            <button id="exportJSON"><span class="icon">💾</span> Export JSON</button>
+            <button id="exportImage"><span class="icon">🖼️</span> Export Image</button>
+            <label
+              style="
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.75rem 1rem;
+                font-size: 0.875rem;
+                font-weight: 500;
+                color: var(--text-primary);
+                background: var(--surface-color);
+                border: 1px solid var(--border-color);
+                border-radius: var(--radius-md);
+                cursor: pointer;
+                box-shadow: var(--shadow-sm);
+              "
+            >
+              <span class="icon">📂</span> Import JSON
+              <input type="file" id="importJSON" accept=".json" style="display: none" />
+            </label>
+          </div>
+        </div>
+
+        <div class="tool-section">
+          <h3>Selection Info</h3>
+          <div
+            id="selectionPanel"
+            style="
+              font-size: 0.8125rem;
+              color: var(--text-secondary);
+              padding: 0.75rem;
+              background: #f8fafc;
+              border-radius: var(--radius-md);
+              border: 1px dashed var(--border-color);
+            "
+          >
+            <em>No selection</em>
           </div>
         </div>
       </aside>
@@ -340,6 +405,11 @@
           <li><strong>Undo</strong> <span>Ctrl+Z</span></li>
           <li><strong>Redo</strong> <span>Ctrl+Shift+Z</span></li>
         </ul>
+      </div>
+
+      <div class="minimap-container">
+        <div class="minimap-header">Overview</div>
+        <div id="minimap"></div>
       </div>
 
       <div class="zoom-controls">

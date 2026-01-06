@@ -102,11 +102,32 @@ export const DEFAULTS = {
     DEFAULT: 1.0,
     STEP: 0.1,
   },
+  WORLD: {
+    SIZE: 5000,
+    PADDING: 500,
+  },
+  EDITOR: {
+    WIDTH: 800,
+    HEIGHT: 600,
+  },
+  MINIMAP: {
+    WIDTH: 200,
+    HEIGHT: 200,
+    PADDING: 10,
+    VIEWPORT_STROKE_WIDTH: 1.5,
+    VIEWPORT_FILL_OPACITY: 0.15,
+    BOUNDARY_DASH: [5, 5],
+    SEAT_RADIUS_MULTIPLIER: 40,
+    MIN_SEAT_RADIUS: 2,
+    MIN_TABLE_RADIUS: 3,
+    DEFAULT_OBJECT_SIZE: 100,
+  },
   SELECTION: {
     RECT: {
       STROKE_WIDTH: 1,
       DASH: [4, 4],
     },
+    MIN_DRAG_THRESHOLD: 5,
   },
   RULER: {
     SIZE: 20, // Height/Width of ruler bar
@@ -117,11 +138,20 @@ export const DEFAULTS = {
     FONT_FAMILY: "'Inter', sans-serif",
     TICK_SIZE_MAJOR: 10,
     TICK_SIZE_MINOR: 5,
+    TEXT_OFFSET: 2,
+    Z_INDEX: 999,
+    SCALE_THRESHOLDS: [
+      { minScale: 2, step: 10 },
+      { minScale: 0.8, step: 50 },
+      { minScale: 0.4, step: 100 },
+      { minScale: 0, step: 200 },
+    ],
   },
   GRID: {
     SIZE: 2000, // Large grid pattern
     COLOR: COLORS.UI.GRID,
     SIZES: [10, 20, 50],
+    LINE_WIDTH: 1,
   },
   SEAT: {
     RADIUS: 16, // Slightly larger for better touch target
@@ -178,6 +208,20 @@ export const DEFAULTS = {
         OFFSET_Y: 7,
       },
     },
+  },
+  KEYBOARD: {
+    DELETE_KEYS: ['Delete', 'Backspace'],
+    UNDO_KEY: 'z',
+    REDO_KEY: 'y',
+  },
+  MOUSE: {
+    RIGHT_BUTTON: 2,
+  },
+  DRAG: {
+    MOVEMENT_THRESHOLD: 0.1,
+  },
+  LAYERS: {
+    RULER_Z_INDEX: 999,
   },
   PERFORMANCE: {
     TARGET_FPS: 60,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { SeatCraftEditor } from '../seat-craft-editor';
+import { SeatCraftEditor } from '../seatcraft-editor';
 import { OBJECT_TYPES } from '../../utils/constants';
 import { RoundTable as RoundTableData } from '../../types/objects';
 
@@ -8,8 +8,12 @@ vi.mock('konva', () => {
   return {
     default: {
       Stage: class {
+        _container: any;
+        constructor() {
+          this._container = { style: { cursor: '' } };
+        }
         container() {
-          return { style: { cursor: '' } };
+          return this._container;
         }
         add() {}
         on(_evt: string, _cb: Function) {}
@@ -26,8 +30,19 @@ vi.mock('konva', () => {
         }
         batchDraw() {}
         draggable() {}
+        dragBoundFunc() {}
+        zIndex() {}
         getPointerPosition() {
           return { x: 0, y: 0 };
+        }
+        toDataURL() {
+          return 'data:image/png;base64,mock';
+        }
+        width(_val?: number) {
+          return 800;
+        }
+        height(_val?: number) {
+          return 600;
         }
         x() {
           return 0;
@@ -35,14 +50,13 @@ vi.mock('konva', () => {
         y() {
           return 0;
         }
-        toDataURL() {
-          return 'data:image/png;base64,mock';
-        }
       },
       Layer: class {
         add() {}
         batchDraw() {}
         destroy() {}
+        zIndex() {}
+        destroyChildren() {}
       },
       Group: class {
         on() {}
@@ -93,6 +107,10 @@ vi.mock('konva', () => {
           return { x: 0, y: 0, width: 10, height: 10 };
         }
         cache() {}
+        fillPatternImage() {}
+        fillPatternScale() {}
+        fillPatternOffset() {}
+        listening() {}
       },
       Text: class {
         on() {}
@@ -251,7 +269,40 @@ describe('SeatCraftEditor', () => {
   });
 
   it('should export as image data URL', () => {
-    const dataUrl = editor.exportAsImage();
+    const dataUrl = editor.exportAsImage({ pixelRatio: 2 });
     expect(dataUrl).toContain('data:image/png');
+  });
+
+  describe('Resize Functionality', () => {
+    it('should resize with explicit dimensions', () => {
+      const stage = (editor as any).stage;
+      const stageWidthSpy = vi.spyOn(stage, 'width');
+      const stageHeightSpy = vi.spyOn(stage, 'height');
+
+      editor.resize(1200, 900);
+
+      expect(stageWidthSpy).toHaveBeenCalledWith(1200);
+      expect(stageHeightSpy).toHaveBeenCalledWith(900);
+      expect(editor.toJSON().canvas.width).toBe(1200);
+    });
+
+    it('should resize using container dimensions if no arguments provided', () => {
+      const stage = (editor as any).stage;
+      const containerNode = stage.container();
+
+      // Mock clientWidth/Height
+      Object.defineProperties(containerNode, {
+        clientWidth: { value: 1024, configurable: true },
+        clientHeight: { value: 768, configurable: true },
+      });
+
+      const stageWidthSpy = vi.spyOn(stage, 'width');
+      const stageHeightSpy = vi.spyOn(stage, 'height');
+
+      editor.resize();
+
+      expect(stageWidthSpy).toHaveBeenCalledWith(1024);
+      expect(stageHeightSpy).toHaveBeenCalledWith(768);
+    });
   });
 });

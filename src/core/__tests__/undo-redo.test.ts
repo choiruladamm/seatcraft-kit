@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { SeatCraftEditor } from '../seat-craft-editor';
+import { SeatCraftEditor } from '../seatcraft-editor';
 
 // Mock Konva (using the same mock as seat-craft-editor.test.ts)
 // In a real project we might extract this to a setup file
@@ -31,6 +31,8 @@ vi.mock('konva', () => {
         }
         batchDraw() {}
         draggable() {}
+        dragBoundFunc() {}
+        zIndex() {}
         getPointerPosition() {
           return { x: 0, y: 0 };
         }
@@ -54,6 +56,8 @@ vi.mock('konva', () => {
         add() {}
         batchDraw() {}
         destroy() {}
+        zIndex() {}
+        destroyChildren() {}
       },
       Group: class {
         constructor(attrs: any) {
@@ -149,6 +153,10 @@ vi.mock('konva', () => {
         getClientRect() {
           return { x: 0, y: 0, width: 0, height: 0 };
         }
+        fillPatternImage() {}
+        fillPatternScale() {}
+        fillPatternOffset() {}
+        listening() {}
       },
       Text: class {
         constructor(attrs: any) {

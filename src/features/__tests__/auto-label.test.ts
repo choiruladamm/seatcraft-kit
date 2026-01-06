@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { SeatCraftEditor } from '../../core/seat-craft-editor';
+import { SeatCraftEditor } from '../../core/seatcraft-editor';
 import { sortSeatsSpatially, LabelConfig } from '../auto-label';
 import { SeatObject } from '../../objects/seat';
 
@@ -29,6 +29,8 @@ vi.mock('konva', () => {
         }
         batchDraw() {}
         draggable() {}
+        dragBoundFunc() {}
+        zIndex() {}
         getPointerPosition() {
           return { x: 0, y: 0 };
         }
@@ -38,11 +40,19 @@ vi.mock('konva', () => {
         y() {
           return 0;
         }
+        width() {
+          return 800;
+        }
+        height() {
+          return 600;
+        }
       },
       Layer: class {
         add() {}
         batchDraw() {}
         destroy() {}
+        zIndex() {}
+        destroyChildren() {}
       },
       Group: class {
         constructor(attrs: any) {
@@ -138,6 +148,10 @@ vi.mock('konva', () => {
         getClientRect() {
           return { x: 0, y: 0, width: 0, height: 0 };
         }
+        fillPatternImage() {}
+        fillPatternScale() {}
+        fillPatternOffset() {}
+        listening() {}
       },
     },
   };
